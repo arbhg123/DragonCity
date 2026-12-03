@@ -1646,7 +1646,29 @@ def load_player(user_id, swf_version=None):
     player_data['timestamp'] = int(time.time())
     return player_data
 
+def aplicar_sin_recarga(state):
+    """Truco 'sin recarga': si está activo en la partida, borra las esperas de las batallas."""
+    ps = state.get('privateState') or {}
+    if not ps.get('trucoSinRecarga'):
+        return
+    for ataque in ps.get('attacksSent', []) or []:
+        if isinstance(ataque, dict):
+            ataque['time'] = 0
+    begin = int(ps.get('beginTournamentTs', 0) or 0)
+    end = int(ps.get('endTournamentTs', 0) or 0)
+    if end and end >= begin:
+        atras = 13 * 3600
+        ps['beginTournamentTs'] = max(0, begin - atras)
+        ps['endTournamentTs'] = max(0, end - atras)
+    liga = ps.get('combatLeague')
+    if isinstance(liga, dict) and isinstance(liga.get('cooldownsEndAt'), list):
+        liga['cooldownsEndAt'] = [0] * len(liga['cooldownsEndAt'])
+    energia = (state.get('islandTournament') or {}).get('energy')
+    if isinstance(energia, dict):
+        energia['amount'] = max(int(energia.get('amount', 0)), 6)
+
 def save_player(state, user_id):
+    aplicar_sin_recarga(state)
     user_dir = os.path.join(SRV_DIR, str(user_id))
     os.makedirs(user_dir, exist_ok=True)
     path = os.path.join(user_dir, f"{user_id}.json")
@@ -6068,6 +6090,14 @@ def verify_structure():
         print(f"[!] Error en /verify_structure: {e}")
         return jsonify({"status": "error", "msg": str(e)}), 500
 
+@app.route('/cheats_estado', methods=['GET'])
+def cheats_estado():
+    user_id = str(request.args.get('user_id') or '').strip()
+    if not user_id.isdigit() or not os.path.exists(os.path.join(SRV_DIR, user_id, f"{user_id}.json")):
+        return jsonify({"status": "error"}), 404
+    ps = load_player(user_id).get('privateState', {})
+    return jsonify({"status": "ok", "no_cooldown": ps.get('trucoSinRecarga', 0)})
+
 @app.route('/cheats', methods=['POST'])
 def cheats():
     """Trucos para la partida local: recursos, nivel y tutorial."""
@@ -6111,8 +6141,32 @@ def cheats():
         if data.get('skip_tutorial'):
             pi['completed_tutorial'] = 1
 
+        if data.get('unlock_expansions'):
+            todas = [int(e['id']) for e in load_game_config(user_id).get('expansions', []) if 'id' in e]
+            mapa = player_data.setdefault('map', {})
+            actuales = mapa.setdefault('expansions', [])
+            for eid in todas:
+                if eid not in actuales:
+                    actuales.append(eid)
+
+        if data.get('clear_obstacles'):
+            items_idx = build_items_index(load_game_config(user_id))
+            mapa_items = player_data.setdefault('map', {}).setdefault('items', {})
+            for iso_id in [k for k, v in mapa_items.items()
+                           if isinstance(v, list) and v
+                           and items_idx.get(str(v[0]), {}).get('group_type') == 'OBSTACLE']:
+                del mapa_items[iso_id]
+
+        if 'no_cooldown' in data:
+            player_data.setdefault('privateState', {})['trucoSinRecarga'] = 1 if data.get('no_cooldown') else 0
+
         save_player(player_data, user_id)
         resumen = {k: pi.get(k) for k in ('gold', 'food', 'cash', 'level', 'xp', 'completed_tutorial')}
+        resumen['expansions'] = len(player_data.get('map', {}).get('expansions', []))
+        resumen['obstacles'] = sum(1 for v in player_data.get('map', {}).get('items', {}).values()
+                                   if isinstance(v, list) and v and str(v[0]) in
+                                   {str(i['id']) for i in load_game_config(user_id).get('items', []) if i.get('group_type') == 'OBSTACLE'})
+        resumen['no_cooldown'] = player_data.get('privateState', {}).get('trucoSinRecarga', 0)
         print(f"[+] [TRUCOS] Usuario {user_id} -> {resumen}")
         return jsonify({"status": "ok", "player": resumen})
     except Exception as e:

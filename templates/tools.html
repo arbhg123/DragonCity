@@ -251,6 +251,9 @@
                 <label>Nivel <input type="number" id="chLevel" min="1" max="200" placeholder="(sin cambio)"></label>
             </div>
             <label class="cheat-check"><input type="checkbox" id="chTutorial"> Saltar el tutorial</label>
+            <label class="cheat-check"><input type="checkbox" id="chExpansions"> Comprar todas las expansiones e islas</label>
+            <label class="cheat-check"><input type="checkbox" id="chObstacles"> Limpiar rocas, árboles y arbustos</label>
+            <label class="cheat-check"><input type="checkbox" id="chNoCooldown"> Batallas sin tiempo de recarga (PvP, torneos, ligas)</label>
             <div class="cheat-presets">
                 <button type="button" onclick="presetRico()">Rellenar: muchos recursos</button>
             </div>
@@ -270,6 +273,13 @@
 <script>
     const DC_USER = new URLSearchParams(window.location.search).get('fb_sig_user')
                  || (window.opener && window.opener.fb_sig_user) || '';
+
+    if (DC_USER) {
+        fetch('/cheats_estado?user_id=' + encodeURIComponent(DC_USER))
+            .then(r => r.json())
+            .then(d => { if (d.status === 'ok') document.getElementById('chNoCooldown').checked = !!d.no_cooldown; })
+            .catch(() => {});
+    }
 
     function presetRico() {
         document.getElementById('chGold').value = 100000000;
@@ -294,7 +304,10 @@
                     user_id: DC_USER,
                     add_gold: val('chGold'), add_food: val('chFood'), add_cash: val('chCash'),
                     level: val('chLevel'),
-                    skip_tutorial: document.getElementById('chTutorial').checked
+                    skip_tutorial: document.getElementById('chTutorial').checked,
+                    unlock_expansions: document.getElementById('chExpansions').checked,
+                    clear_obstacles: document.getElementById('chObstacles').checked,
+                    no_cooldown: document.getElementById('chNoCooldown').checked
                 })
             });
             const data = await res.json();
@@ -303,7 +316,9 @@
             panel.className = 'result-panel success';
             title.textContent = '¡Trucos aplicados!';
             body.innerHTML = 'Oro: ' + p.gold + ' &middot; Comida: ' + p.food + ' &middot; Gemas: ' + p.cash +
-                             '<br>Nivel: ' + p.level + ' (XP ' + p.xp + ')<br>Recargando el juego...';
+                             '<br>Nivel: ' + p.level + ' (XP ' + p.xp + ')' +
+                             '<br>Expansiones: ' + p.expansions + ' &middot; Obstáculos: ' + p.obstacles +
+                             ' &middot; Sin recarga: ' + (p.no_cooldown ? 'sí' : 'no') + '<br>Recargando el juego...';
             if (window.opener && !window.opener.closed) {
                 setTimeout(() => window.opener.location.reload(), 800);
             }
