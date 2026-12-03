@@ -118,6 +118,11 @@
 
         .tool-btn:active { transform: scale(0.98); }
 
+        .cheat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+        .cheat-grid label, .cheat-check { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #9fe8c8; }
+        .cheat-check { flex-direction: row; align-items: center; gap: 8px; margin-bottom: 10px; }
+        .cheat-grid input { background: #0a1f1a; border: 1px solid #00ff9d55; color: #fff; border-radius: 6px; padding: 7px 9px; font-size: 14px; }
+        .cheat-presets button { background: transparent; border: 1px dashed #00ff9d77; color: #00ff9d; border-radius: 6px; padding: 6px 10px; cursor: pointer; margin-bottom: 12px; }
         .tool-btn:disabled {
             opacity: 0.45;
             cursor: not-allowed;
@@ -229,6 +234,33 @@
             </div>
         </div>
 
+        <!-- ── Tarjeta: Trucos ── -->
+        <div class="tool-card">
+            <div class="card-header">
+                <span class="card-icon">&#129668;</span>
+                <h2>Trucos</h2>
+            </div>
+            <p class="desc">
+                Añade recursos, cambia el nivel o salta el tutorial de tu partida.
+                Al aplicar, el juego se recarga para mostrar los cambios.
+            </p>
+            <div class="cheat-grid">
+                <label>Oro <input type="number" id="chGold" min="0" placeholder="1000000"></label>
+                <label>Comida <input type="number" id="chFood" min="0" placeholder="1000000"></label>
+                <label>Gemas <input type="number" id="chCash" min="0" placeholder="10000"></label>
+                <label>Nivel <input type="number" id="chLevel" min="1" max="200" placeholder="(sin cambio)"></label>
+            </div>
+            <label class="cheat-check"><input type="checkbox" id="chTutorial"> Saltar el tutorial</label>
+            <div class="cheat-presets">
+                <button type="button" onclick="presetRico()">Rellenar: muchos recursos</button>
+            </div>
+            <button class="tool-btn" id="cheatBtn" onclick="aplicarTrucos()">&#10024; &nbsp;Aplicar trucos</button>
+            <div class="result-panel" id="cheatResult">
+                <div class="result-title" id="cheatResultTitle"></div>
+                <div class="result-body" id="cheatResultBody"></div>
+            </div>
+        </div>
+
         <!-- Aquí se añadirán más herramientas en el futuro -->
 
     </div>
@@ -236,6 +268,54 @@
     <div class="footer">Dragon City &mdash; Herramientas internas &mdash; Uso exclusivo del administrador</div>
 
 <script>
+    const DC_USER = new URLSearchParams(window.location.search).get('fb_sig_user')
+                 || (window.opener && window.opener.fb_sig_user) || '';
+
+    function presetRico() {
+        document.getElementById('chGold').value = 100000000;
+        document.getElementById('chFood').value = 100000000;
+        document.getElementById('chCash').value = 1000000;
+    }
+
+    async function aplicarTrucos() {
+        const btn = document.getElementById('cheatBtn');
+        const panel = document.getElementById('cheatResult');
+        const title = document.getElementById('cheatResultTitle');
+        const body = document.getElementById('cheatResultBody');
+        const val = id => document.getElementById(id).value;
+        btn.disabled = true;
+        panel.style.display = 'none';
+        try {
+            if (!DC_USER) throw new Error('Abre este panel desde el botón Herramientas del juego.');
+            const res = await fetch('/cheats', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    user_id: DC_USER,
+                    add_gold: val('chGold'), add_food: val('chFood'), add_cash: val('chCash'),
+                    level: val('chLevel'),
+                    skip_tutorial: document.getElementById('chTutorial').checked
+                })
+            });
+            const data = await res.json();
+            if (!res.ok || data.status !== 'ok') throw new Error(data.msg || 'Error desconocido');
+            const p = data.player;
+            panel.className = 'result-panel success';
+            title.textContent = '¡Trucos aplicados!';
+            body.innerHTML = 'Oro: ' + p.gold + ' &middot; Comida: ' + p.food + ' &middot; Gemas: ' + p.cash +
+                             '<br>Nivel: ' + p.level + ' (XP ' + p.xp + ')<br>Recargando el juego...';
+            if (window.opener && !window.opener.closed) {
+                setTimeout(() => window.opener.location.reload(), 800);
+            }
+        } catch (err) {
+            panel.className = 'result-panel error';
+            title.textContent = 'No se pudieron aplicar los trucos';
+            body.textContent = err.message;
+        }
+        panel.style.display = 'block';
+        btn.disabled = false;
+    }
+
     async function generarPvP() {
         const btn    = document.getElementById('pvpBtn');
         const panel  = document.getElementById('pvpResult');

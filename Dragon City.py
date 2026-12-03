@@ -6053,6 +6053,57 @@ def verify_structure():
         print(f"[!] Error en /verify_structure: {e}")
         return jsonify({"status": "error", "msg": str(e)}), 500
 
+@app.route('/cheats', methods=['POST'])
+def cheats():
+    """Trucos para la partida local: recursos, nivel y tutorial."""
+    try:
+        data = request.get_json(force=True) or {}
+        user_id = str(data.get('user_id') or '').strip()
+        if not user_id or not user_id.isdigit():
+            return jsonify({"status": "error", "msg": "user_id requerido"}), 400
+
+        user_file = os.path.join(SRV_DIR, user_id, f"{user_id}.json")
+        if not os.path.exists(user_file):
+            return jsonify({"status": "error", "msg": "No se encontró la partida guardada de ese usuario."}), 404
+
+        player_data = load_player(user_id)
+        pi = player_data.setdefault('playerInfo', {})
+
+        def _num(key, minimo=0, maximo=2_000_000_000):
+            v = data.get(key)
+            if v in (None, ''):
+                return None
+            return max(minimo, min(maximo, int(v)))
+
+        for campo in ('gold', 'food', 'cash'):
+            sumar = _num('add_' + campo)
+            if sumar:
+                pi[campo] = min(2_000_000_000, int(pi.get(campo, 0)) + sumar)
+
+        nivel = _num('level', 1, 200)
+        if nivel:
+            niveles = load_game_config(user_id).get('levels', [])
+            xp_req = None
+            for lv in niveles:
+                if int(lv.get('level', 0)) == nivel:
+                    xp_req = int(lv.get('xp_required', 0))
+            if xp_req is None and niveles:
+                nivel = int(niveles[-1].get('level', nivel))
+                xp_req = int(niveles[-1].get('xp_required', 0))
+            pi['level'] = nivel
+            pi['xp'] = max(int(pi.get('xp', 0)), xp_req or 0)
+
+        if data.get('skip_tutorial'):
+            pi['completed_tutorial'] = 1
+
+        save_player(player_data, user_id)
+        resumen = {k: pi.get(k) for k in ('gold', 'food', 'cash', 'level', 'xp', 'completed_tutorial')}
+        print(f"[+] [TRUCOS] Usuario {user_id} -> {resumen}")
+        return jsonify({"status": "ok", "player": resumen})
+    except Exception as e:
+        print(f"[!] Error en /cheats: {e}")
+        return jsonify({"status": "error", "msg": str(e)}), 500
+
 @app.route('/shorten_tournament', methods=['POST'])
 def shorten_tournament():
     try:
