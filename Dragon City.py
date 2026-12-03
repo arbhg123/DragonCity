@@ -283,6 +283,21 @@ def get_breed_result(dragon1_type, dragon2_type, level1, level2, dragon_db, boos
                 print(f"[★] ¡PURO CON ELEMENTO! Dragon {chosen} ({dragon_db[chosen]['name']})")
                 return chosen
 
+        # Sin puro: sale un legendario. Si los dos padres son el mismo legendario, sale ese mismo.
+        if dragon1_type == dragon2_type:
+            return dragon1_type
+        legendarios = [
+            did for did, dd in dragon_db.items()
+            if 'l' in dd['attributes'] and 'pu' not in dd['attributes']
+            and dd['breedable'] > 0 and level1 >= dd['breedable'] and level2 >= dd['breedable']
+        ]
+        for padre in (dragon1_type, dragon2_type):
+            if padre not in legendarios:
+                legendarios.append(padre)
+        chosen = random.choice(legendarios)
+        print(f"[★] Cruce Legendario + Legendario -> Dragon {chosen} ({dragon_db[chosen]['name']})")
+        return chosen
+
     if boosted:
         key = frozenset(pool)
         if key in LEGENDARY_COMBOS_BY_ATTRS:
@@ -325,7 +340,7 @@ def get_breed_result(dragon1_type, dragon2_type, level1, level2, dragon_db, boos
             candidates.append((dtype, final_w))
 
     if not candidates:
-        print("[!] Sin candidatos válidos por nivel/atributos. Fallback Terra.")
+        print("[!] Sin candidatos válidos por nivel/atributos. Se devuelve el tipo del primer padre.")
         return dragon1_type
 
     total = sum(w for _, w in candidates)
