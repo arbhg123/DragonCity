@@ -35,13 +35,13 @@ xattr -d com.apple.quarantine iniciar_mac.command 2>/dev/null
 Dê dois cliques em **`iniciar_mac.command`** (ou rode `./iniciar_mac.command` no Terminal).
 
 - Na primeira vez, ele prepara o ambiente do Python, o que leva cerca de 1 minuto.
-- Ele vai pedir a **senha do seu Mac**. Ela é necessária para editar o `/etc/hosts` e usar a porta 80.
-  O arquivo `hosts` volta ao normal quando o servidor fecha.
-- O navegador abre sozinho em **http://static.socialpointgames.com/**. Crie um perfil e jogue.
+- **Não pede senha.** Ele abre uma janela separada do Google Chrome (ou Chromium, Brave ou Edge)
+  já configurada para redirecionar os endereços do jogo para o seu Mac, em
+  **http://static.socialpointgames.com/**. O seu Chrome normal e o `/etc/hosts` não são alterados.
+- Para fechar, feche a janela do Terminal ou aperte **Ctrl+C** nele.
 
-> Abra sempre por esse endereço, não por `localhost`, senão o jogo não consegue falar com o servidor.
-
-Para fechar, volte ao Terminal e aperte **Ctrl+C** (ou feche a janela do Terminal).
+**Modo com senha (qualquer navegador, inclusive Safari):** `./iniciar_mac.command --sudo`.
+Esse modo edita o `/etc/hosts` (por isso pede a senha do Mac) e restaura o arquivo ao fechar.
 
 ## Problemas comuns
 

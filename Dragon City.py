@@ -6125,6 +6125,18 @@ def shorten_pvp():
         print(f"[!] Error en /shorten_pvp: {e}")
         return jsonify({"status": "error", "msg": str(e)}), 500
         
+# DC_SIN_HOSTS=1: no toca el hosts ni pide permisos de administrador.
+# El navegador se abre con --host-resolver-rules para redirigir los dominios (ver iniciar_mac.command).
+SIN_HOSTS = os.environ.get('DC_SIN_HOSTS') == '1'
+DC_PORT = int(os.environ.get('DC_PORT', '80'))
+
+if __name__ == '__main__' and SIN_HOSTS:
+    atexit.unregister(remove_hosts)
+    threading.Thread(target=socket_policy_server, args=(5840,), daemon=True).start()
+    print(f"[+] Modo sin hosts: servidor en 127.0.0.1:{DC_PORT}")
+    app.run(host='127.0.0.1', port=DC_PORT, debug=False, threaded=True)
+    sys.exit(0)
+
 if __name__ == '__main__':
     if not has_admin_rights():
         if IS_WINDOWS:

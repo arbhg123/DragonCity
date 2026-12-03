@@ -1,5 +1,7 @@
 #!/bin/bash
 # Dragon City Legacy - inicio en macOS (usa Ruffle en lugar del plugin de Flash)
+# Por defecto NO pide contraseña: abre Chrome con una regla que redirige los dominios del juego a este Mac.
+# Para usar el modo antiguo (edita /etc/hosts con sudo y sirve para cualquier navegador): ./iniciar_mac.command --sudo
 cd "$(dirname "$0")" || exit 1
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -13,16 +15,38 @@ if [ ! -d ".venv" ]; then
   ./.venv/bin/pip install --quiet -r requirements.txt || exit 1
 fi
 
-# Abre el juego en el navegador cuando el servidor esté listo.
-(
-  for _ in $(seq 1 60); do
+URL="http://static.socialpointgames.com/"
+
+if [ "$1" = "--sudo" ]; then
+  ( for _ in $(seq 1 60); do
+      curl -s -o /dev/null http://127.0.0.1/ 2>/dev/null && { open "$URL"; exit 0; }
+      sleep 1
+    done ) &
+  echo "[+] Se pedirá tu contraseña de Mac (para editar /etc/hosts)."
+  exec sudo ./.venv/bin/python "Dragon City.py"
+fi
+
+CHROME=""
+for c in "/Applications/Google Chrome.app" "$HOME/Applications/Google Chrome.app" \
+         "/Applications/Chromium.app" "/Applications/Brave Browser.app" "/Applications/Microsoft Edge.app"; do
+  [ -d "$c" ] && { CHROME="$c"; break; }
+done
+if [ -z "$CHROME" ]; then
+  echo "[!] No encontré Chrome/Chromium/Brave/Edge. Instala Google Chrome o usa: ./iniciar_mac.command --sudo"
+  read -r -p "Pulsa Enter para salir..."; exit 1
+fi
+
+RULES="MAP static.socialpointgames.com 127.0.0.1, MAP sp-translations.socialpointgames.com 127.0.0.1, MAP ajax.googleapis.com 127.0.0.1, MAP api.omniata.com 127.0.0.1, MAP graph.facebook.com 127.0.0.1, MAP www.google-analytics.com 127.0.0.1, MAP ssl.google-analytics.com 127.0.0.1, MAP google-analytics.com 127.0.0.1"
+
+( for _ in $(seq 1 60); do
     if curl -s -o /dev/null http://127.0.0.1/ 2>/dev/null; then
-      open "http://static.socialpointgames.com/"
+      open -na "$CHROME" --args --user-data-dir="$PWD/.perfil-navegador" \
+        --host-resolver-rules="$RULES" --no-first-run --no-default-browser-check "$URL"
       exit 0
     fi
     sleep 1
   done
-) &
+  echo "[!] El servidor no arrancó (¿puerto 80 ocupado?)." ) &
 
-echo "[+] Se pedirá tu contraseña de Mac (necesaria para editar /etc/hosts y usar el puerto 80)."
-sudo ./.venv/bin/python "Dragon City.py"
+echo "[+] Iniciando servidor (cierra esta ventana o pulsa Ctrl+C para salir)..."
+DC_SIN_HOSTS=1 exec ./.venv/bin/python "Dragon City.py"
