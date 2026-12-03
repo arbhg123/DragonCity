@@ -35,9 +35,8 @@ xattr -d com.apple.quarantine iniciar_mac.command 2>/dev/null
 Dê dois cliques em **`iniciar_mac.command`** (ou rode `./iniciar_mac.command` no Terminal).
 
 - Na primeira vez, ele prepara o ambiente do Python, o que leva cerca de 1 minuto.
-- **Não pede senha.** Ele abre uma janela separada do Google Chrome (ou Chromium, Brave ou Edge)
-  já configurada para redirecionar os endereços do jogo para o seu Mac, em
-  **http://static.socialpointgames.com/**. O seu Chrome normal e o `/etc/hosts` não são alterados.
+- **Não pede senha.** O servidor usa a porta 8080 e o jogo abre no seu navegador padrão
+  (Safari, Chrome etc.) em **http://127.0.0.1:8080/**. O `/etc/hosts` não é alterado.
 - Para fechar, feche a janela do Terminal ou aperte **Ctrl+C** nele.
 
 **Modo com senha (qualquer navegador, inclusive Safari):** `./iniciar_mac.command --sudo`.
@@ -45,8 +44,9 @@ Esse modo edita o `/etc/hosts` (por isso pede a senha do Mac) e restaura o arqui
 
 ## Problemas comuns
 
-**O Chrome mostra "A conexão não é segura" / tenta abrir em https.**
-Clique em "Continuar para o site". O servidor local só fala `http`. O Safari também funciona.
+**A tela fica branca.**
+Confira se o endereço é `http://127.0.0.1:8080/` (com `http://`) e se a janela do Terminal
+continua aberta. Feche o Terminal só quando terminar de jogar.
 
 **"Porta 8080 ocupada" (ou 80 no modo --sudo).**
 Veja o que está usando a porta e feche o programa:

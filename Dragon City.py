@@ -39,6 +39,13 @@ except ImportError:
     
 app = Flask(__name__)
 
+@app.after_request
+def _permitir_cors(response):
+    # Ruffle carga los datos con fetch(): si la página se abre desde localhost,
+    # las peticiones a los dominios originales necesitan CORS.
+    response.headers.setdefault('Access-Control-Allow-Origin', '*')
+    return response
+
 jugadores_sse = {}
 def notificar_cliente(user_id, mensaje):
     q = jugadores_sse.get(str(user_id))
@@ -6126,7 +6133,7 @@ def shorten_pvp():
         return jsonify({"status": "error", "msg": str(e)}), 500
         
 # DC_SIN_HOSTS=1: no toca el hosts ni pide permisos de administrador.
-# El navegador se abre con --host-resolver-rules para redirigir los dominios (ver iniciar_mac.command).
+# El juego se abre en http://localhost:<DC_PORT>/ y habla con el servidor por esa misma dirección.
 SIN_HOSTS = os.environ.get('DC_SIN_HOSTS') == '1'
 DC_PORT = int(os.environ.get('DC_PORT', '80'))
 

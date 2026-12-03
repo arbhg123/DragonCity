@@ -264,7 +264,7 @@
     var flashVars = {
         "swftoload":       "flash/" + swf_version,
         "use_assets_opt":  true,
-        "urlServicesBase": "http://static.socialpointgames.com/static/dragoncity/",
+        "urlServicesBase": window.location.origin + "/static/dragoncity/",
         "fb_sig_user":     fb_sig_user,
         "language":        "en",
         "skiphash12341":   "",
@@ -277,7 +277,45 @@
 		"fb_sig_friends":  "100000030"
     };
 
+    function hasRealFlash() {
+        try {
+            var fp = navigator.plugins && navigator.plugins['Shockwave Flash'];
+            return !!(fp && !/ruffle/i.test(fp.filename || '') && !/ruffle/i.test(fp.description || ''));
+        } catch (e) { return false; }
+    }
+
+    // Sin plugin de Flash (macOS, navegadores modernos): se crea el reproductor de Ruffle directamente,
+    // sin depender de la detección de swfobject.
+    function embedGameRuffle() {
+        var ruffle = window.RufflePlayer.newest();
+        var player = ruffle.createPlayer();
+        player.id = "DCLoader";
+        player.setAttribute('name', 'DCLoader');
+        player.style.width = "100%";
+        player.style.height = "80%";
+        player.style.display = "block";
+        // Igual que swfobject: el reproductor reemplaza al div #flashContent.
+        var container = document.getElementById('flashContent');
+        container.parentNode.replaceChild(player, container);
+        var params = {};
+        for (var k in flashVars) { params[k] = String(flashVars[k]); }
+        player.ruffle().load({
+            url: "flash/DCLoader.swf",
+            parameters: params,
+            allowScriptAccess: true,
+            autoplay: "on",
+            unmuteOverlay: "hidden",
+            letterbox: "on",
+            wmode: "direct",
+            backgroundColor: "#ffffff"
+        });
+    }
+
     function embedGame() {
+        if (!hasRealFlash() && window.RufflePlayer && window.RufflePlayer.newest) {
+            embedGameRuffle();
+            return;
+        }
         swfobject.embedSWF(
             "flash/DCLoader.swf",
             "flashContent",
