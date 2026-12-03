@@ -42,7 +42,7 @@ RULES="MAP static.socialpointgames.com 127.0.0.1:$PORT, MAP sp-translations.soci
 ( for _ in $(seq 1 60); do
     if curl -s -o /dev/null "http://127.0.0.1:$PORT/" 2>/dev/null; then
       open -na "$CHROME" --args --user-data-dir="$PWD/.perfil-navegador" \
-        --host-resolver-rules="$RULES" --no-first-run --no-default-browser-check "$URL"
+        --host-resolver-rules="$RULES" --disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable --no-first-run --no-default-browser-check "$URL"
       exit 0
     fi
     sleep 1
