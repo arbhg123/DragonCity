@@ -26,7 +26,8 @@ import shutil
 import socket
 import threading
 import copy
-from pypresence import Presence
+import platform
+import subprocess
 import asyncio
 from collections import deque
 
@@ -44,7 +45,32 @@ def notificar_cliente(user_id, mensaje):
     if q:
         q.put(mensaje)
 
-HOSTS_PATH = r"C:\Windows\System32\drivers\etc\hosts"
+IS_WINDOWS = os.name == 'nt'
+IS_MAC = sys.platform == 'darwin'
+
+if IS_WINDOWS:
+    HOSTS_PATH = r"C:\Windows\System32\drivers\etc\hosts"
+else:
+    HOSTS_PATH = "/etc/hosts"
+
+def flush_dns_cache():
+    """Limpia la caché DNS para que los cambios en el hosts se apliquen al instante."""
+    try:
+        if IS_WINDOWS:
+            subprocess.run(["ipconfig", "/flushdns"], capture_output=True)
+        elif IS_MAC:
+            subprocess.run(["dscacheutil", "-flushcache"], capture_output=True)
+            subprocess.run(["killall", "-HUP", "mDNSResponder"], capture_output=True)
+    except Exception as e:
+        print(f"[!] No se pudo limpiar la caché DNS: {e}")
+
+def has_admin_rights():
+    if IS_WINDOWS:
+        try:
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception:
+            return False
+    return os.geteuid() == 0
 
 HOSTS_ENTRIES = [
     "127.0.0.1 static.socialpointgames.com",
@@ -72,12 +98,16 @@ def add_hosts():
         for entry in HOSTS_ENTRIES:
             f.write(f"{entry}\n")
         f.write(f"{MARKER}\n")
-    
+
+    flush_dns_cache()
     print("[+] Entradas añadidas al hosts correctamente.")
 
 def remove_hosts():
     with open(HOSTS_PATH, 'r', encoding='utf-8') as f:
         lineas = f.readlines()
+
+    if not any(MARKER in l for l in lineas):
+        return
 
     nuevas_lineas = []
     dentro_del_bloque = False
@@ -92,9 +122,21 @@ def remove_hosts():
     with open(HOSTS_PATH, 'w', encoding='utf-8') as f:
         f.writelines(nuevas_lineas)
 
+    flush_dns_cache()
     print("[+] Entradas del hosts eliminadas correctamente.")
 
 atexit.register(remove_hosts)
+
+# Al cerrar la terminal (SIGHUP) o con kill (SIGTERM) también se restaura el hosts.
+import signal
+def _salir_por_senal(signum, frame):
+    sys.exit(0)
+for _sig_name in ('SIGTERM', 'SIGHUP'):
+    if hasattr(signal, _sig_name):
+        try:
+            signal.signal(getattr(signal, _sig_name), _salir_por_senal)
+        except Exception:
+            pass
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -164,8 +206,6 @@ def socket_policy_server(port=5840):
             print(f"[!] Error en policy server: {e}")
         finally:
             conn.close()
-
-threading.Thread(target=socket_policy_server, daemon=True).start()
 
 def build_items_index(config):
     return {str(item.get('id')): item for item in config.get('items', [])}
@@ -1521,7 +1561,12 @@ def load_game_config(user_id=None, language=None):
         return cached['data']
 
     with open(path, 'r', encoding='utf-8') as f:
-        data = json.loads(f.read())
+        contenido = f.read()
+
+    # El get_game_config.json original viene firmado como "<hash>;<json>": se ignora la firma.
+    if not contenido.lstrip().startswith('{') and ';' in contenido[:200]:
+        contenido = contenido.split(';', 1)[1]
+    data = json.loads(contenido)
 
     _GAME_CONFIG_CACHE[path] = {'data': data, 'mtime': mtime}
     return data
@@ -6081,6 +6126,13 @@ def shorten_pvp():
         return jsonify({"status": "error", "msg": str(e)}), 500
         
 if __name__ == '__main__':
+    if not has_admin_rights():
+        if IS_WINDOWS:
+            print("[!] Ejecuta el servidor como administrador (necesario para editar el hosts y usar el puerto 80).")
+        else:
+            print("[!] Ejecuta el servidor con sudo (necesario para editar /etc/hosts y usar el puerto 80):")
+            print('    sudo python3 "Dragon City.py"')
+        sys.exit(1)
     add_hosts()
     socket_policy_server_thread = threading.Thread(target=socket_policy_server, args=(5840,), daemon=True)
     socket_policy_server_thread.start()

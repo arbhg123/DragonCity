@@ -3,6 +3,23 @@
 <head>
     <title>Dragon City</title>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <!-- Ruffle: emulador de Flash para navegadores sin el plugin (macOS, Linux, navegadores modernos).
+         Si el plugin de Flash está disponible (launcher de Windows), Ruffle no hace nada. -->
+    <script type="text/javascript">
+        window.RufflePlayer = window.RufflePlayer || {};
+        window.RufflePlayer.config = {
+            publicPath: "/assets/ruffle/",
+            polyfills: true,
+            favorFlash: true,
+            autoplay: "on",
+            unmuteOverlay: "hidden",
+            splashScreen: true,
+            allowScriptAccess: true,
+            letterbox: "on",
+            logLevel: "warn"
+        };
+    </script>
+    <script type="text/javascript" src="/assets/ruffle/ruffle.js"></script>
     <script type="text/javascript" src="//ajax.googleapis.com/ajax/libs/swfobject/2.2/swfobject.js"></script>
     <style>
 		@keyframes tripleBlink {
