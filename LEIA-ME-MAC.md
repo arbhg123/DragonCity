@@ -48,10 +48,10 @@ Esse modo edita o `/etc/hosts` (por isso pede a senha do Mac) e restaura o arqui
 **O Chrome mostra "A conexão não é segura" / tenta abrir em https.**
 Clique em "Continuar para o site". O servidor local só fala `http`. O Safari também funciona.
 
-**"Porta 80 ocupada".**
+**"Porta 8080 ocupada" (ou 80 no modo --sudo).**
 Veja o que está usando a porta e feche o programa:
 ```
-sudo lsof -i :80
+lsof -i :8080
 ```
 
 **O jogo fica lento.**

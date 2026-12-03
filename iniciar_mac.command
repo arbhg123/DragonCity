@@ -36,17 +36,18 @@ if [ -z "$CHROME" ]; then
   read -r -p "Pulsa Enter para salir..."; exit 1
 fi
 
-RULES="MAP static.socialpointgames.com 127.0.0.1, MAP sp-translations.socialpointgames.com 127.0.0.1, MAP ajax.googleapis.com 127.0.0.1, MAP api.omniata.com 127.0.0.1, MAP graph.facebook.com 127.0.0.1, MAP www.google-analytics.com 127.0.0.1, MAP ssl.google-analytics.com 127.0.0.1, MAP google-analytics.com 127.0.0.1"
+PORT=8080  # macOS no deja usar el puerto 80 sin sudo
+RULES="MAP static.socialpointgames.com 127.0.0.1:$PORT, MAP sp-translations.socialpointgames.com 127.0.0.1:$PORT, MAP ajax.googleapis.com 127.0.0.1:$PORT, MAP api.omniata.com 127.0.0.1:$PORT, MAP graph.facebook.com 127.0.0.1:$PORT, MAP www.google-analytics.com 127.0.0.1:$PORT, MAP ssl.google-analytics.com 127.0.0.1:$PORT, MAP google-analytics.com 127.0.0.1:$PORT"
 
 ( for _ in $(seq 1 60); do
-    if curl -s -o /dev/null http://127.0.0.1/ 2>/dev/null; then
+    if curl -s -o /dev/null "http://127.0.0.1:$PORT/" 2>/dev/null; then
       open -na "$CHROME" --args --user-data-dir="$PWD/.perfil-navegador" \
         --host-resolver-rules="$RULES" --no-first-run --no-default-browser-check "$URL"
       exit 0
     fi
     sleep 1
   done
-  echo "[!] El servidor no arrancó (¿puerto 80 ocupado?)." ) &
+  echo "[!] El servidor no arrancó (¿puerto $PORT ocupado?)." ) &
 
 echo "[+] Iniciando servidor (cierra esta ventana o pulsa Ctrl+C para salir)..."
-DC_SIN_HOSTS=1 exec ./.venv/bin/python "Dragon City.py"
+DC_SIN_HOSTS=1 DC_PORT=$PORT exec ./.venv/bin/python "Dragon City.py"
